@@ -1,1 +1,431 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PodTime</title><style>body{font-family:system-ui;margin:24px;background:#fff8f0;color:#3b2412}.card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 4px 20px #0001;max-width:640px;margin:auto}input,button{font-size:16px;padding:10px}button{background:#b87333;color:#fff;border:0;border-radius:10px}</style></head><body><div class="card"><h1>🎧 PodTime</h1><p>记录今天耳机使用分钟数，数据只存在本机浏览器。</p><input id="m" type="number" min="0" placeholder="分钟"><button onclick="add()">添加</button><h2 id="total"></h2><ul id="list"></ul></div><script>let rows=JSON.parse(localStorage.podtime||'[]');function render(){total.textContent='累计 '+(rows.reduce((a,b)=>a+b.min,0)/60).toFixed(1)+' 小时';list.innerHTML=rows.map(r=>`<li>${r.date}: ${r.min} 分钟</li>`).join('')}function add(){const min=+m.value;if(!min)return;rows.push({date:new Date().toLocaleDateString(),min});localStorage.podtime=JSON.stringify(rows);m.value='';render()}render()</script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PodTime · 耳机时光</title>
+<meta name="description" content="PodTime — track headphone listening time, unlock badges, beat weekly challenges. Data stays in your browser.">
+<style>
+:root{
+  --bg:#fff6ec; --card:#fffdf9; --ink:#3b2412; --muted:#9a7a5c;
+  --copper:#b87333; --copper2:#d99a5b; --copper-soft:#f6e3cd;
+  --gold:#e8a91c; --green:#3f9d63; --line:#f0ddc6;
+  --shadow:0 6px 24px rgba(120,72,20,.12); --radius:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:radial-gradient(120% 60% at 50% -10%,#ffe9cf 0,var(--bg) 55%);color:var(--ink);padding:18px 14px 48px}
+.wrap{max-width:680px;margin:0 auto}
+header{display:flex;align-items:center;gap:12px;margin:6px 2px 16px}
+.logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(145deg,var(--copper2),var(--copper));display:grid;place-items:center;font-size:28px;box-shadow:var(--shadow)}
+h1{margin:0;font-size:26px;letter-spacing:.5px}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.lang{margin-left:auto;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;font-size:13px;color:var(--copper);font-weight:700;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:14px}
+.card h2{margin:0 0 4px;font-size:17px}
+.card .hint{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:linear-gradient(160deg,#fff,#fdf1de);border:1px solid var(--line);border-radius:14px;padding:12px 8px;text-align:center}
+.stat b{display:block;font-size:21px;color:var(--copper)}
+.stat span{font-size:12px;color:var(--muted)}
+.levelbar{height:10px;background:var(--copper-soft);border-radius:99px;overflow:hidden;margin-top:12px}
+.levelbar i{display:block;height:100%;background:linear-gradient(90deg,var(--copper2),var(--copper));border-radius:99px;transition:width .6s}
+.levelrow{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:6px}
+/* record */
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{border:1.5px solid var(--copper-soft);background:#fff;border-radius:999px;padding:9px 15px;font-size:14px;font-weight:600;color:var(--copper);cursor:pointer;transition:.15s}
+.chip:active{transform:scale(.94)}
+.chip.sel{background:var(--copper);color:#fff;border-color:var(--copper)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input,select{font-size:16px;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);outline:none}
+input:focus,select:focus{border-color:var(--copper2)}
+#mins{width:110px}
+#date{flex:1;min-width:140px}
+.btn{background:linear-gradient(145deg,var(--copper2),var(--copper));color:#fff;border:0;border-radius:12px;padding:11px 20px;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(184,115,51,.35)}
+.btn:active{transform:scale(.96)}
+.btn.ghost{background:#fff;color:var(--copper);border:1.5px solid var(--copper-soft);box-shadow:none}
+.scenes{display:flex;gap:8px;margin:12px 0 2px;flex-wrap:wrap}
+.scene{flex:1;min-width:64px;text-align:center;padding:9px 4px;border:1.5px solid var(--line);border-radius:12px;font-size:13px;cursor:pointer;background:#fff}
+.scene.sel{border-color:var(--copper);background:#fdf1de;font-weight:700}
+/* chart */
+.tabs{display:flex;gap:6px;background:var(--copper-soft);border-radius:999px;padding:4px;width:max-content;margin-bottom:14px}
+.tabs button{border:0;background:transparent;padding:7px 18px;border-radius:999px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
+.tabs button.sel{background:#fff;color:var(--copper);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.chart{display:flex;align-items:flex-end;gap:6px;height:150px;padding-top:18px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.bar .v{font-size:10.5px;color:var(--muted);margin-bottom:4px;white-space:nowrap}
+.bar .b{width:100%;max-width:34px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,var(--copper2),var(--copper));transition:height .5s;min-height:3px}
+.bar.today .b{background:linear-gradient(180deg,#f2c14e,var(--gold))}
+.bar .d{font-size:11px;color:var(--muted);margin-top:6px;white-space:nowrap}
+.bar.today .d{color:var(--gold);font-weight:800}
+/* ranking */
+.rank{list-style:none;margin:0;padding:0}
+.rank li{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px dashed var(--line);font-size:14px}
+.rank li:last-child{border-bottom:0}
+.medal{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:14px;background:var(--copper-soft);flex:none}
+.rank .amt{margin-left:auto;font-weight:800;color:var(--copper)}
+/* challenge */
+.ringwrap{display:flex;align-items:center;gap:16px}
+.ring{position:relative;width:104px;height:104px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .pct{position:absolute;inset:0;display:grid;place-items:center;font-size:21px;font-weight:800;color:var(--copper)}
+.goalpick{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+/* badges */
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.badge{text-align:center;padding:14px 6px 10px;border:1.5px solid var(--line);border-radius:14px;background:#fff;position:relative}
+.badge .ic{font-size:32px;display:block;filter:grayscale(1);opacity:.35}
+.badge b{display:block;font-size:13px;margin-top:6px}
+.badge span{font-size:11px;color:var(--muted);display:block;margin-top:2px;line-height:1.35}
+.badge.got{border-color:#f2c14e;background:linear-gradient(165deg,#fff8e6,#fff)}
+.badge.got .ic{filter:none;opacity:1}
+.badge.got::after{content:"✓";position:absolute;top:6px;right:8px;color:var(--green);font-weight:800;font-size:13px}
+/* history */
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px dashed var(--line);font-size:14px}
+.hist li:last-child{border-bottom:0}
+.hist .del{margin-left:auto;border:0;background:none;color:#c9a582;font-size:17px;cursor:pointer;padding:4px 8px}
+.empty{color:var(--muted);text-align:center;padding:18px 0;font-size:14px;line-height:1.7}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px;line-height:1.8}
+/* unlock overlay */
+#unlock{position:fixed;inset:0;background:rgba(59,36,18,.55);display:none;place-items:center;z-index:50;padding:20px}
+#unlock.show{display:grid}
+.unlock-card{background:#fffdf9;border-radius:24px;padding:30px 26px;text-align:center;max-width:320px;width:100%;animation:pop .45s cubic-bezier(.2,1.6,.4,1);position:relative;overflow:hidden}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.unlock-card .big{font-size:72px;display:block;animation:bounce 1s ease infinite alternate}
+@keyframes bounce{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(-10px) rotate(4deg)}}
+.unlock-card h3{margin:10px 0 4px;font-size:20px}
+.unlock-card p{color:var(--muted);font-size:13.5px;margin:0 0 18px;line-height:1.6}
+.confetti{position:absolute;top:-10px;width:8px;height:14px;border-radius:2px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(340px) rotate(720deg);opacity:0}}
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,80px);background:var(--ink);color:#fff;padding:11px 20px;border-radius:999px;font-size:14px;z-index:60;transition:transform .35s;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:92vw;text-align:center}
+#toast.show{transform:translate(-50%,0)}
+@media(max-width:420px){.stat b{font-size:18px}.badges{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🎧</div>
+    <div><h1>PodTime</h1><div class="sub" data-i="tagline">耳机是我的第二个心脏</div></div>
+    <button class="lang" id="langBtn">EN</button>
+  </header>
+
+  <section class="card">
+    <div class="stats">
+      <div class="stat"><b id="stTotal">0h</b><span data-i="total">累计聆听</span></div>
+      <div class="stat"><b id="stToday">0m</b><span data-i="today">今日</span></div>
+      <div class="stat"><b id="stStreak">0</b><span data-i="streak">连续天数 🔥</span></div>
+    </div>
+    <div class="levelbar"><i id="lvFill" style="width:0%"></i></div>
+    <div class="levelrow"><span id="lvName">Lv.1</span><span id="lvNext"></span></div>
+  </section>
+
+  <section class="card">
+    <h2 data-i="record">＋ 记录一次聆听</h2>
+    <p class="hint" data-i="recordHint">选时长、选场景，一键记下。数据只存在你的浏览器里。</p>
+    <div class="quick" id="quick"></div>
+    <div class="scenes" id="scenes"></div>
+    <div class="row" style="margin-top:12px">
+      <input id="mins" type="number" min="1" max="1440" inputmode="numeric" placeholder="分钟">
+      <input id="date" type="date">
+      <button class="btn" id="addBtn" data-i="add">记下</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 data-i="challenge">🏆 本周挑战</h2>
+    <p class="hint" data-i="challengeHint">给自己定个周目标，达标解锁专属徽章。</p>
+    <div class="ringwrap">
+      <div class="ring">
+        <svg width="104" height="104"><circle cx="52" cy="52" r="46" fill="none" stroke="#f6e3cd" stroke-width="10"/><circle id="ringFg" cx="52" cy="52" r="46" fill="none" stroke="#b87333" stroke-width="10" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="289"/></svg>
+        <div class="pct" id="ringPct">0%</div>
+      </div>
+      <div>
+        <div id="challengeText" style="font-size:15px;line-height:1.7"></div>
+        <div class="goalpick" id="goalPick"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 data-i="chart">📊 聆听图表</h2>
+    <p class="hint" data-i="chartHint">金色是今天。柱子越高，那天听得越久。</p>
+    <div class="tabs">
+      <button id="tabWeek" class="sel" data-i="week">本周</button>
+      <button id="tabMonth" data-i="month">近 30 天</button>
+    </div>
+    <div class="chart" id="chart"></div>
+  </section>
+
+  <section class="card">
+    <h2 data-i="rank">🥇 最佳聆听日排行榜</h2>
+    <p class="hint" data-i="rankHint">你听得最久的那些日子，排个名。</p>
+    <ul class="rank" id="rankList"></ul>
+  </section>
+
+  <section class="card">
+    <h2 data-i="badges">🎖️ 成就徽章</h2>
+    <p class="hint" id="badgeCount"></p>
+    <div class="badges" id="badgeGrid"></div>
+  </section>
+
+  <section class="card">
+    <h2 data-i="history">🗂️ 最近记录</h2>
+    <ul class="hist" id="histList"></ul>
+    <div class="row" style="margin-top:14px">
+      <button class="btn ghost" id="demoBtn" data-i="demo">填入示例数据看看效果</button>
+      <button class="btn ghost" id="clearBtn" data-i="clear">清空全部</button>
+    </div>
+  </section>
+
+  <footer data-i="footer">PodTime · 单文件小工具，数据保存在浏览器 localStorage，不上传任何服务器。</footer>
+</div>
+
+<div id="unlock"><div class="unlock-card" id="unlockCard">
+  <span class="big" id="unlockIcon">🏆</span>
+  <h3 id="unlockTitle"></h3><p id="unlockDesc"></p>
+  <button class="btn" id="unlockOk" data-i="nice">太棒了</button>
+</div></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ---------- i18n ---------- */
+const I18N = {
+  zh:{tagline:"耳机是我的第二个心脏",total:"累计聆听",today:"今日",streak:"连续天数 🔥",
+    record:"＋ 记录一次聆听",recordHint:"选时长、选场景，一键记下。数据只存在你的浏览器里。",add:"记下",minsPh:"分钟",
+    challenge:"🏆 本周挑战",challengeHint:"给自己定个周目标，达标解锁专属徽章。",
+    chart:"📊 聆听图表",chartHint:"金色是今天。柱子越高，那天听得越久。",week:"本周",month:"近 30 天",
+    rank:"🥇 最佳聆听日排行榜",rankHint:"你听得最久的那些日子，排个名。",
+    badges:"🎖️ 成就徽章",history:"🗂️ 最近记录",demo:"填入示例数据看看效果",clear:"清空全部",
+    footer:"PodTime · 单文件小工具，数据保存在浏览器 localStorage，不上传任何服务器。",nice:"太棒了",
+    unlocked:"徽章解锁！",saved:"已记下 🎧",badMins:"先填一个 1–1440 的分钟数",confirmClear:"确定清空全部记录和徽章吗？",
+    emptyHist:"还没有记录，记下今天的第一段聆听吧 🎵",emptyRank:"暂无数据，先记录几天再来看排行。",
+    lvNext:(h)=>"距下一级还差 "+h, lvMax:"已满级，你就是耳机之王 👑",
+    challengeText:(done,goal,left)=>"本周已听 <b>"+done+"</b> / 目标 <b>"+goal+"</b>"+(left>0?"<br>还差 <b>"+left+"</b>，加油！":"<br>🎉 已达标！"),
+    badgeCount:(a,b)=>"已解锁 "+a+" / "+b+" 枚，继续听下去吧。",
+    scenes:{music:"🎵 音乐",study:"📚 学习",podcast:"🎙️ 播客",call:"📞 通话",game:"🎮 游戏"},
+    levels:["初听者","入耳玩家","沉浸者","耳机控","声音收藏家","聆听大师","耳机之王"],
+    weekdays:["一","二","三","四","五","六","日"]},
+  en:{tagline:"Headphones: my second heart",total:"Total",today:"Today",streak:"Day streak 🔥",
+    record:"＋ Log a session",recordHint:"Pick a length and a scene. Data never leaves your browser.",add:"Log it",minsPh:"minutes",
+    challenge:"🏆 Weekly challenge",challengeHint:"Set a weekly goal; hit it to unlock a badge.",
+    chart:"📊 Listening chart",chartHint:"Gold is today. Taller bar = longer listening.",week:"This week",month:"Last 30 days",
+    rank:"🥇 Top listening days",rankHint:"Your longest listening days, ranked.",
+    badges:"🎖️ Achievement badges",history:"🗂️ Recent entries",demo:"Load demo data",clear:"Clear all",
+    footer:"PodTime · single-file tool. Data lives in localStorage; nothing is uploaded.",nice:"Awesome",
+    unlocked:"Badge unlocked!",saved:"Logged 🎧",badMins:"Enter 1–1440 minutes first",confirmClear:"Clear all entries and badges?",
+    emptyHist:"No entries yet — log today's first session 🎵",emptyRank:"No data yet. Log a few days first.",
+    lvNext:(h)=>h+" to next level", lvMax:"Max level — headphone royalty 👑",
+    challengeText:(done,goal,left)=>"This week: <b>"+done+"</b> / goal <b>"+goal+"</b>"+(left>0?"<br><b>"+left+"</b> to go. You got this!":"<br>🎉 Goal smashed!"),
+    badgeCount:(a,b)=>a+" / "+b+" badges unlocked. Keep listening.",
+    scenes:{music:"🎵 Music",study:"📚 Study",podcast:"🎙️ Podcast",call:"📞 Call",game:"🎮 Game"},
+    levels:["New Listener","In-Ear Fan","Deep Diver","Headphone Addict","Sound Collector","Listening Master","Headphone Royalty"],
+    weekdays:["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]}
+};
+const BADGES = [
+  {id:"first", icon:"🌱", zh:["初次聆听","记下第一条记录"], en:["First Listen","Log your first entry"], test:s=>s.count>=1},
+  {id:"h1",    icon:"🎧", zh:["一小时俱乐部","累计听满 1 小时"], en:["1-Hour Club","Reach 1 total hour"], test:s=>s.totalMin>=60},
+  {id:"h10",   icon:"🔊", zh:["十小时进阶","累计听满 10 小时"], en:["10-Hour Mark","Reach 10 total hours"], test:s=>s.totalMin>=600},
+  {id:"h50",   icon:"💿", zh:["五十小时唱片","累计听满 50 小时"], en:["50-Hour Record","Reach 50 total hours"], test:s=>s.totalMin>=3000},
+  {id:"h100",  icon:"👑", zh:["百小时王者","累计听满 100 小时"], en:["100-Hour Royalty","Reach 100 total hours"], test:s=>s.totalMin>=6000},
+  {id:"day3",  icon:"🔥", zh:["三日连听","连续 3 天有记录"], en:["3-Day Streak","Log 3 days in a row"], test:s=>s.streak>=3},
+  {id:"day7",  icon:"⚡", zh:["一周不断电","连续 7 天有记录"], en:["7-Day Streak","Log 7 days in a row"], test:s=>s.streak>=7},
+  {id:"day30", icon:"🌋", zh:["月度火山","连续 30 天有记录"], en:["30-Day Streak","Log 30 days in a row"], test:s=>s.streak>=30},
+  {id:"marathon",icon:"🏃",zh:["单日马拉松","一天听满 4 小时"], en:["Daily Marathon","4 hours in one day"], test:s=>s.bestDay>=240},
+  {id:"owl",   icon:"🦉", zh:["夜猫子","22 点后记一条"], en:["Night Owl","Log after 10 PM"], test:s=>s.nightOwl},
+  {id:"early", icon:"🌅", zh:["晨光聆听","早上 8 点前记一条"], en:["Early Bird","Log before 8 AM"], test:s=>s.earlyBird},
+  {id:"challenge",icon:"🏆",zh:["挑战达人","完成一次周挑战"], en:["Challenge Champ","Finish a weekly challenge"], test:s=>s.challengeDone},
+  {id:"scenes",icon:"🎭", zh:["全场景玩家","5 种场景都听过"], en:["Scene Explorer","Try all 5 scenes"], test:s=>s.sceneKinds>=5},
+  {id:"entries",icon:"📓",zh:["记录狂人","累计 50 条记录"], en:["Pro Logger","Log 50 entries"], test:s=>s.count>=50}
+];
+const LEVELS = [0,60,600,1800,3600,6000,12000]; // minutes thresholds
+
+/* ---------- state ---------- */
+const KEY="podtime_v2";
+let state = load();
+function load(){
+  try{ const s=JSON.parse(localStorage.getItem(KEY)); if(s&&Array.isArray(s.rows)) return s; }catch(e){}
+  return {rows:[], badges:{}, goalHours:5, lang:"zh", challengeWeeks:{}};
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+let lang = state.lang==="en" ? "en" : "zh";
+let chartMode = "week", pickedScene = "music";
+
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0");
+function dayKey(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+function fmtMin(m){
+  if(m<60) return Math.round(m)+"m";
+  const h=m/60; return (h>=100?Math.round(h):h.toFixed(1).replace(/\.0$/,""))+"h";
+}
+function mondayOf(d){ const x=new Date(d); const dow=(x.getDay()+6)%7; x.setDate(x.getDate()-dow); x.setHours(0,0,0,0); return x; }
+function byDay(){
+  const map={};
+  for(const r of state.rows) map[r.date]=(map[r.date]||0)+r.min;
+  return map;
+}
+function stats(){
+  const map=byDay(), today=dayKey(new Date());
+  const totalMin=state.rows.reduce((a,r)=>a+r.min,0);
+  let streak=0; const cursor=new Date();
+  if(!map[today]) cursor.setDate(cursor.getDate()-1); // streak survives until end of today
+  while(map[dayKey(cursor)]){ streak++; cursor.setDate(cursor.getDate()-1); }
+  const mon=mondayOf(new Date()); let weekMin=0;
+  for(let i=0;i<7;i++){ const d=new Date(mon); d.setDate(mon.getDate()+i); weekMin+=map[dayKey(d)]||0; }
+  return {
+    map, totalMin, todayMin:map[today]||0, streak, weekMin,
+    count:state.rows.length,
+    bestDay:Math.max(0,...Object.values(map)),
+    nightOwl:state.rows.some(r=>r.hour>=22),
+    earlyBird:state.rows.some(r=>r.hour<8),
+    sceneKinds:new Set(state.rows.map(r=>r.scene)).size,
+    challengeDone:Object.keys(state.challengeWeeks).length>0
+  };
+}
+let toastTimer;
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),2200); }
+
+/* ---------- badges & unlock animation ---------- */
+let unlockQueue=[];
+function checkBadges(){
+  const s=stats();
+  // weekly challenge completion is recorded per ISO week
+  const wk=dayKey(mondayOf(new Date()));
+  if(s.weekMin>=state.goalHours*60 && !state.challengeWeeks[wk]) state.challengeWeeks[wk]=true;
+  const s2=stats();
+  for(const b of BADGES){
+    if(!state.badges[b.id] && b.test(s2)){ state.badges[b.id]=Date.now(); unlockQueue.push(b); }
+  }
+  save();
+  if(unlockQueue.length && !$("unlock").classList.contains("show")) showNextUnlock();
+}
+function showNextUnlock(){
+  const b=unlockQueue.shift(); if(!b) return;
+  const t=I18N[lang];
+  $("unlockIcon").textContent=b.icon;
+  $("unlockTitle").textContent=t.unlocked+" "+b[lang][0];
+  $("unlockDesc").textContent=b[lang][1];
+  const card=$("unlockCard");
+  card.querySelectorAll(".confetti").forEach(e=>e.remove());
+  const colors=["#b87333","#e8a91c","#3f9d63","#d99a5b","#f2c14e"];
+  for(let i=0;i<36;i++){
+    const c=document.createElement("i"); c.className="confetti";
+    c.style.left=Math.random()*100+"%"; c.style.background=colors[i%colors.length];
+    c.style.animationDuration=(0.9+Math.random()*1.1)+"s"; c.style.animationDelay=(Math.random()*0.35)+"s";
+    card.appendChild(c);
+  }
+  $("unlock").classList.add("show");
+  if(navigator.vibrate) navigator.vibrate([60,40,60]);
+}
+$("unlockOk").onclick=()=>{ $("unlock").classList.remove("show"); setTimeout(showNextUnlock,180); };
+
+/* ---------- render ---------- */
+function render(){
+  const t=I18N[lang], s=stats();
+  document.documentElement.lang = lang==="zh"?"zh-CN":"en";
+  document.querySelectorAll("[data-i]").forEach(el=>{ const v=t[el.dataset.i]; if(typeof v==="string") el.textContent=v; });
+  $("langBtn").textContent = lang==="zh" ? "EN" : "中文";
+  $("mins").placeholder=t.minsPh;
+  $("stTotal").textContent=fmtMin(s.totalMin);
+  $("stToday").textContent=fmtMin(s.todayMin);
+  $("stStreak").textContent=s.streak;
+  let lv=0; while(lv<LEVELS.length-1 && s.totalMin>=LEVELS[lv+1]) lv++;
+  const cur=LEVELS[lv], next=LEVELS[lv+1];
+  $("lvName").textContent="Lv."+(lv+1)+" · "+t.levels[lv];
+  if(next){ $("lvFill").style.width=Math.min(100,(s.totalMin-cur)/(next-cur)*100)+"%"; $("lvNext").textContent=t.lvNext(fmtMin(next-s.totalMin)); }
+  else { $("lvFill").style.width="100%"; $("lvNext").textContent=t.lvMax; }
+
+  // scenes
+  $("scenes").innerHTML=Object.entries(t.scenes).map(([k,v])=>
+    `<div class="scene${k===pickedScene?" sel":""}" data-scene="${k}">${v}</div>`).join("");
+  document.querySelectorAll(".scene").forEach(el=>el.onclick=()=>{ pickedScene=el.dataset.scene; render(); });
+
+  // challenge
+  const goalMin=state.goalHours*60, pct=Math.min(100,Math.round(s.weekMin/goalMin*100));
+  $("ringPct").textContent=pct+"%";
+  $("ringFg").style.strokeDashoffset=289*(1-pct/100);
+  $("challengeText").innerHTML=t.challengeText(fmtMin(s.weekMin),fmtMin(goalMin),Math.max(0,goalMin-s.weekMin)>0?fmtMin(goalMin-s.weekMin):0);
+  $("goalPick").innerHTML=[3,5,8,12].map(h=>
+    `<button class="chip${state.goalHours===h?" sel":""}" data-goal="${h}">${h}h/${lang==="zh"?"周":"wk"}</button>`).join("");
+  document.querySelectorAll("[data-goal]").forEach(el=>el.onclick=()=>{ state.goalHours=+el.dataset.goal; save(); checkBadges(); render(); });
+
+  renderChart(s);
+  // ranking: top 7 days
+  const days=Object.entries(s.map).sort((a,b)=>b[1]-a[1]).slice(0,7);
+  const medals=["🥇","🥈","🥉"];
+  $("rankList").innerHTML=days.length?days.map(([d,m],i)=>
+    `<li><span class="medal">${medals[i]||(i+1)}</span>${d}<span class="amt">${fmtMin(m)}</span></li>`).join("")
+    :`<li class="empty">${t.emptyRank}</li>`;
+
+  // badges
+  const got=BADGES.filter(b=>state.badges[b.id]).length;
+  $("badgeCount").textContent=t.badgeCount(got,BADGES.length);
+  $("badgeGrid").innerHTML=BADGES.map(b=>
+    `<div class="badge${state.badges[b.id]?" got":""}"><span class="ic">${b.icon}</span><b>${b[lang][0]}</b><span>${b[lang][1]}</span></div>`).join("");
+
+  // history (latest 12)
+  const rows=[...state.rows].sort((a,b)=>b.ts-a.ts).slice(0,12);
+  $("histList").innerHTML=rows.length?rows.map(r=>
+    `<li><span>${(t.scenes[r.scene]||"🎧").split(" ")[0]}</span>${r.date} · ${fmtMin(r.min)}<button class="del" data-del="${r.ts}" aria-label="delete">✕</button></li>`).join("")
+    :`<li class="empty">${t.emptyHist}</li>`;
+  document.querySelectorAll("[data-del]").forEach(el=>el.onclick=()=>{
+    state.rows=state.rows.filter(r=>String(r.ts)!==el.dataset.del); save(); render();
+  });
+}
+function renderChart(s){
+  const t=I18N[lang], today=dayKey(new Date());
+  let items=[];
+  if(chartMode==="week"){
+    const mon=mondayOf(new Date());
+    for(let i=0;i<7;i++){ const d=new Date(mon); d.setDate(mon.getDate()+i);
+      items.push({label:t.weekdays[i], min:s.map[dayKey(d)]||0, today:dayKey(d)===today}); }
+  }else{
+    for(let i=29;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i);
+      items.push({label:(d.getMonth()+1)+"/"+d.getDate(), min:s.map[dayKey(d)]||0, today:dayKey(d)===today}); }
+  }
+  const max=Math.max(30,...items.map(i=>i.min));
+  $("chart").innerHTML=items.map(i=>
+    `<div class="bar${i.today?" today":""}"><div class="v">${i.min?fmtMin(i.min):""}</div><div class="b" style="height:${Math.max(2,i.min/max*104)}px"></div><div class="d">${chartMode==="month"&&!i.today&&items.indexOf(i)%5!==0?"":i.label}</div></div>`).join("");
+  $("tabWeek").classList.toggle("sel",chartMode==="week");
+  $("tabMonth").classList.toggle("sel",chartMode==="month");
+}
+
+/* ---------- actions ---------- */
+$("quick").innerHTML=[15,30,45,60,90,120].map(m=>`<button class="chip" data-q="${m}">${m<60?m+"m":(m/60)+"h"}</button>`).join("");
+document.querySelectorAll("[data-q]").forEach(el=>el.onclick=()=>{
+  $("mins").value=el.dataset.q;
+  document.querySelectorAll("[data-q]").forEach(e=>e.classList.toggle("sel",e===el));
+});
+$("date").value=dayKey(new Date());
+$("date").max=dayKey(new Date());
+$("addBtn").onclick=()=>{
+  const min=Math.round(+$("mins").value), date=$("date").value||dayKey(new Date());
+  if(!min||min<1||min>1440){ toast(I18N[lang].badMins); return; }
+  const now=new Date();
+  state.rows.push({date,min,scene:pickedScene,hour:date===dayKey(now)?now.getHours():12,ts:Date.now()+Math.random()});
+  save(); $("mins").value="";
+  document.querySelectorAll("[data-q]").forEach(e=>e.classList.remove("sel"));
+  checkBadges(); render(); toast(I18N[lang].saved);
+};
+$("tabWeek").onclick=()=>{ chartMode="week"; render(); };
+$("tabMonth").onclick=()=>{ chartMode="month"; render(); };
+$("langBtn").onclick=()=>{ lang=lang==="zh"?"en":"zh"; state.lang=lang; save(); render(); };
+$("demoBtn").onclick=()=>{
+  const scenes=Object.keys(I18N.zh.scenes);
+  for(let i=13;i>=0;i--){
+    const d=new Date(); d.setDate(d.getDate()-i);
+    if(i%5===4) continue;
+    state.rows.push({date:dayKey(d),min:25+Math.round(Math.random()*110),scene:scenes[i%scenes.length],hour:9+(i%13),ts:Date.now()-i*864e5+Math.random()});
+  }
+  save(); checkBadges(); render();
+};
+$("clearBtn").onclick=()=>{
+  if(!confirm(I18N[lang].confirmClear)) return;
+  state={rows:[],badges:{},goalHours:5,lang,challengeWeeks:{}}; save(); render();
+};
+render();
+</script>
+</body>
+</html>
